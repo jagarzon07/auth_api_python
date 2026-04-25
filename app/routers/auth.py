@@ -118,26 +118,46 @@ async def logout(
     return {"message": "Logged out successfully"}
 
 
-@router.get("/auth", response_model=AuthResponse)
+@router.get("/auth")
 async def validate_auth(
     request: Request,
     db: Session = Depends(get_db)
 ):
     """
-    Validate if the user is authenticated.
-    Useful for Nginx auth_request.
+    Validate if the user is authenticated using refresh token.
+    
+    This endpoint is used by Nginx auth_request to protect Node-RED.
+    Returns HTTP 200 if valid, HTTP 401 if invalid (Nginx depends on status code).
     """
-    access_token = request.cookies.get("accessToken")
+    from app.models.user import User
     
-    if not access_token:
-        return AuthResponse(authenticated=False)
+    # Step 1: Read refreshToken cookie
+    refresh_token = request.cookies.get("refreshToken")
     
-    user = AuthService.get_user_from_token(db, access_token)
+    # Step 2: If cookie is missing → return 401
+    if not refresh_token:
+        raise HTTPException(status_code=401, detail="Refresh token not found")
     
+    # Step 3: Validate the refresh token
+    payload = AuthService.verify_refresh_token(refresh_token)
+    
+    # Step 4: If token is invalid → return 401
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    
+    # Step 5: Extract user id from payload (sub)
+    user_id = payload.get("sub")
+    
+    # Step 6: Query database to get the user
+    user = db.query(User).filter(User.id == int(user_id)).first()
+    
+    # Step 7: Validate user exists
     if not user:
-        return AuthResponse(authenticated=False)
+        raise HTTPException(status_code=401, detail="User not found")
     
-    return AuthResponse(
-        authenticated=True,
-        user=user.to_dict()
-    )
+    # Step 8: Validate that user.refresh_token matches the cookie
+    if user.refresh_token != refresh_token:
+        raise HTTPException(status_code=401, detail="Refresh token mismatch")
+    
+    # Step 9: If everything is valid → return 200
+    return {"authenticated": True}
