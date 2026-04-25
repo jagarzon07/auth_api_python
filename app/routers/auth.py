@@ -1,0 +1,143 @@
+from fastapi import APIRouter, Depends, HTTPException, Response, Request
+from sqlalchemy.orm import Session
+from app.core.database import get_db
+from app.core.config import settings
+from app.schemas.auth import LoginRequest, LoginResponse, RefreshResponse, AuthResponse
+from app.services.auth_service import AuthService
+
+router = APIRouter(prefix="/auth", tags=["authentication"])
+
+
+@router.post("/login", response_model=LoginResponse)
+async def login(
+    login_data: LoginRequest,
+    db: Session = Depends(get_db),
+    response: Response = None
+):
+    """
+    Login endpoint.
+    
+    Returns JWT access token and refresh token as cookies.
+    """
+    result = AuthService.login(db, login_data.username, login_data.password)
+    
+    if not result:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    # Set cookies
+    access_token = result["accessToken"]
+    refresh_token = result["refreshToken"]
+    
+    # Calculate max age for cookies
+    jwt_expires = AuthService._parse_expiration(settings.JWT_EXPIRATION)
+    refresh_expires = AuthService._parse_expiration(settings.REFRESH_TOKEN_EXPIRATION)
+    
+    # Set access token cookie
+    response.set_cookie(
+        key="accessToken",
+        value=access_token,
+        max_age=int(jwt_expires.total_seconds()),
+        path="/",
+        httponly=True,
+        secure=settings.is_production(),
+        samesite="strict"
+    )
+    
+    # Set refresh token cookie
+    response.set_cookie(
+        key="refreshToken",
+        value=refresh_token,
+        max_age=int(refresh_expires.total_seconds()),
+        path="/",
+        httponly=True,
+        secure=settings.is_production(),
+        samesite="strict"
+    )
+    
+    return LoginResponse(
+        accessToken=access_token,
+        refreshToken=refresh_token,
+        user=result["user"]
+    )
+
+
+@router.post("/refresh", response_model=RefreshResponse)
+async def refresh(
+    request: Request,
+    db: Session = Depends(get_db),
+    response: Response = None
+):
+    """
+    Refresh access token using refresh token from cookie.
+    """
+    refresh_token = request.cookies.get("refreshToken")
+    
+    if not refresh_token:
+        raise HTTPException(status_code=401, detail="Refresh token not found")
+    
+    result = AuthService.refresh(db, refresh_token)
+    
+    if not result:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    
+    # Set new access token cookie
+    access_token = result["accessToken"]
+    jwt_expires = AuthService._parse_expiration(settings.JWT_EXPIRATION)
+    
+    response.set_cookie(
+        key="accessToken",
+        value=access_token,
+        max_age=int(jwt_expires.total_seconds()),
+        path="/",
+        httponly=True,
+        secure=settings.is_production(),
+        samesite="strict"
+    )
+    
+    return RefreshResponse(accessToken=access_token)
+
+
+@router.post("/logout")
+async def logout(
+    request: Request,
+    db: Session = Depends(get_db),
+    response: Response = None
+):
+    """
+    Logout by removing refresh token and clearing cookies.
+    """
+    refresh_token = request.cookies.get("refreshToken")
+    
+    if refresh_token:
+        AuthService.logout(db, refresh_token)
+    
+    # Clear cookies
+    response.delete_cookie(key="accessToken", path="/")
+    response.delete_cookie(key="refreshToken", path="/")
+    
+    return {"message": "Logged out successfully"}
+
+
+@router.get("/auth", response_model=AuthResponse)
+async def validate_auth(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Validate if the user is authenticated.
+    Useful for Nginx auth_request.
+    """
+    access_token = request.cookies.get("accessToken")
+    
+    if not access_token:
+        return AuthResponse(authenticated=False)
+    
+    user = AuthService.get_user_from_token(db, access_token)
+    
+    if not user:
+        return AuthResponse(authenticated=False)
+    
+    return AuthResponse(
+        authenticated=True,
+        user=user.to_dict()
+    )
