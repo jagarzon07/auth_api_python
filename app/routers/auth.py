@@ -168,45 +168,31 @@ async def admin_check(
     request: Request,
     db: Session = Depends(get_db)
 ):
-    """
-    Check if the authenticated user has admin role.
-    
-    Returns HTTP 200 if user is admin, HTTP 403 if not admin or not authenticated.
-    Useful for Nginx auth_request to protect admin-only routes.
-    """
     from app.models.user import User
-    
-    # Step 1: Read refreshToken cookie
-    refresh_token = request.cookies.get("refreshToken")
-    
-    # Step 2: If cookie is missing → return 403
-    if not refresh_token:
-        raise HTTPException(status_code=403, detail="Refresh token not found")
-    
-    # Step 3: Validate the refresh token
-    payload = AuthService.verify_refresh_token(refresh_token)
-    
-    # Step 4: If token is invalid → return 403
+
+    # 🔥 1. Leer accessToken (más confiable para auth_request)
+    access_token = request.cookies.get("accessToken")
+
+    if not access_token:
+        raise HTTPException(status_code=401, detail="Access token not found")
+
+    # 🔥 2. Validar token
+    payload = AuthService.verify_access_token(access_token)
+
     if not payload:
-        raise HTTPException(status_code=403, detail="Invalid refresh token")
-    
-    # Step 5: Extract user id from payload (sub)
+        raise HTTPException(status_code=401, detail="Invalid access token")
+
+    # 🔥 3. Obtener user_id
     user_id = payload.get("sub")
-    
-    # Step 6: Query database to get the user
+
+    # 🔥 4. Buscar usuario
     user = db.query(User).filter(User.id == int(user_id)).first()
-    
-    # Step 7: Validate user exists
+
     if not user:
         raise HTTPException(status_code=403, detail="User not found")
-    
-    # Step 8: Validate that user.refresh_token matches the cookie
-    if user.refresh_token != refresh_token:
-        raise HTTPException(status_code=403, detail="Refresh token mismatch")
-    
-    # Step 9: Check if user has admin role
+
+    # 🔥 5. Validar rol
     if user.role != "admin":
         raise HTTPException(status_code=403, detail="Admin access required")
-    
-    # Step 10: If user is admin → return 200
+
     return {"authenticated": True, "role": "admin"}
