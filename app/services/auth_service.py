@@ -86,7 +86,7 @@ class AuthService:
             return None
         
         # Create tokens
-        payload = {"sub": str(user.id), "username": user.username}
+        payload = {"sub": str(user.id), "username": user.username, "role": user.role}
         access_token = AuthService.create_access_token(payload)
         refresh_token = AuthService.create_refresh_token(payload)
         
@@ -115,7 +115,7 @@ class AuthService:
             return None
         
         # Create new access token
-        new_payload = {"sub": str(user.id), "username": user.username}
+        new_payload = {"sub": str(user.id), "username": user.username, "role": user.role}
         access_token = AuthService.create_access_token(new_payload)
         
         return {"accessToken": access_token}

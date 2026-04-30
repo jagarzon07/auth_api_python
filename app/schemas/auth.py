@@ -15,6 +15,7 @@ class UserResponse(BaseModel):
     id: int
     name: str
     username: str
+    role: str
     createdAt: Optional[str] = None
     updatedAt: Optional[str] = None
     

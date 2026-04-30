@@ -11,7 +11,8 @@ Authentication API with JWT and Refresh Tokens, compatible with Python 3.8.10.
 - ✅ Cookie-based authentication (httpOnly, secure, sameSite)
 - ✅ CORS configuration
 - ✅ Pydantic validation
-- ✅ Default user created automatically
+- ✅ Role-based access control (admin, analista)
+- ✅ Default users created automatically
 - ✅ Compatible with Python 3.8.10
 
 ## Requirements
@@ -104,6 +105,7 @@ Login with username and password.
     "id": 1,
     "name": "Administrator",
     "username": "admin",
+    "role": "admin",
     "createdAt": "2024-04-20T00:00:00",
     "updatedAt": "2024-04-20T00:00:00"
   }
@@ -140,19 +142,32 @@ Validate if the user is authenticated. Useful for Nginx auth_request.
   "user": {
     "id": 1,
     "name": "Administrator",
-    "username": "admin"
+    "username": "admin",
+    "role": "admin"
   }
 }
 ```
 
-## Default User
+## Default Users
 
-A default user is created automatically on startup:
+Two default users are created automatically on startup:
 
+### Admin User
 - **Username:** admin
 - **Password:** 123456
+- **Role:** admin
 
-⚠️ **Important:** Change this password in production!
+### Analyst User
+- **Username:** analista
+- **Password:** 123456
+- **Role:** analista
+
+⚠️ **Important:** Change these passwords in production!
+
+### Roles
+
+- **admin**: Full administrative access
+- **analista**: Limited access for analysis operations
 
 ## Project Structure
 

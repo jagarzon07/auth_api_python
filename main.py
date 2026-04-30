@@ -29,25 +29,42 @@ app.add_middleware(
 
 @app.on_event("startup")
 async def startup_event():
-    """Create database tables and default user on startup."""
+    """Create database tables and default users on startup."""
     # Initialize database
     init_db()
     
-    # Create default user if it doesn't exist
+    # Create default users if they don't exist
     db: Session = SessionLocal()
     try:
-        existing_user = db.query(User).filter(User.username == "admin").first()
-        if not existing_user:
-            default_user = User(
+        # Create admin user
+        existing_admin = db.query(User).filter(User.username == "admin").first()
+        if not existing_admin:
+            admin_user = User(
                 name="Administrator",
                 username="admin",
-                password=AuthService.get_password_hash("123456")
+                password=AuthService.get_password_hash("123456"),
+                role="admin"
             )
-            db.add(default_user)
+            db.add(admin_user)
             db.commit()
-            print("✅ Default user created: username=admin, password=123456")
+            print("✅ Admin user created: username=admin, password=123456, role=admin")
         else:
-            print("ℹ️  Default user already exists")
+            print("ℹ️  Admin user already exists")
+        
+        # Create analyst user
+        existing_analyst = db.query(User).filter(User.username == "analista").first()
+        if not existing_analyst:
+            analyst_user = User(
+                name="Analista",
+                username="analista",
+                password=AuthService.get_password_hash("123456"),
+                role="analista"
+            )
+            db.add(analyst_user)
+            db.commit()
+            print("✅ Analyst user created: username=analista, password=123456, role=analista")
+        else:
+            print("ℹ️  Analyst user already exists")
     finally:
         db.close()
 
@@ -66,7 +83,9 @@ app.include_router(auth_router)
 if __name__ == "__main__":
     import uvicorn
     print(f"🚀 Starting server on port {settings.PORT}")
-    print(f"📝 Default user: username=admin, password=123456")
+    print(f"📝 Default users:")
+    print(f"   - Admin: username=admin, password=123456, role=admin")
+    print(f"   - Analyst: username=analista, password=123456, role=analista")
     uvicorn.run(
         "main:app",
         host="0.0.0.0",
