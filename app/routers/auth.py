@@ -28,30 +28,26 @@ async def login(
     access_token = result["accessToken"]
     refresh_token = result["refreshToken"]
     
-    # Calculate max age for cookies
-    jwt_expires = AuthService._parse_expiration(settings.JWT_EXPIRATION)
-    refresh_expires = AuthService._parse_expiration(settings.REFRESH_TOKEN_EXPIRATION)
-    
     # Set access token cookie
     response.set_cookie(
         key="accessToken",
         value=access_token,
-        max_age=int(jwt_expires.total_seconds()),
-        path="/",
         httponly=True,
-        secure=settings.is_production(),
-        samesite="strict"
+        secure=True,
+        samesite="None",
+        max_age=900,  # 15 minutes
+        path="/"
     )
     
     # Set refresh token cookie
     response.set_cookie(
         key="refreshToken",
         value=refresh_token,
-        max_age=int(refresh_expires.total_seconds()),
-        path="/",
         httponly=True,
-        secure=settings.is_production(),
-        samesite="strict"
+        secure=True,
+        samesite="None",
+        max_age=604800,  # 7 days
+        path="/"
     )
     
     return LoginResponse(
@@ -82,16 +78,15 @@ async def refresh(
     
     # Set new access token cookie
     access_token = result["accessToken"]
-    jwt_expires = AuthService._parse_expiration(settings.JWT_EXPIRATION)
     
     response.set_cookie(
         key="accessToken",
         value=access_token,
-        max_age=int(jwt_expires.total_seconds()),
-        path="/",
         httponly=True,
-        secure=settings.is_production(),
-        samesite="strict"
+        secure=True,
+        samesite="None",
+        max_age=900,  # 15 minutes
+        path="/"
     )
     
     return RefreshResponse(accessToken=access_token)
